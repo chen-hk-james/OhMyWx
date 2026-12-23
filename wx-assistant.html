@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>聊天助手</title>
+<style>
+:root{
+  --bg:#F5F5F7;--card:#FFFFFF;--ink:#222222;--dim:#888888;--border:rgba(0,0,0,.08);
+  --blue:#0A84FF;--input:#F0F0F0;
+  --me:#0A84FF;--me-ink:#fff;--other:#FFFFFF;
+  --shadow:0 2px 8px rgba(0,0,0,.06);
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#top{display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--card);
+border-bottom:1px solid var(--border)}
+#top .logo{font-size:16px;font-weight:700;letter-spacing:.5px;color:var(--ink)}
+#top .logo em{font-style:normal;color:var(--blue)}
+#conn{font-size:12px;color:var(--dim)}
+#conn.ok{color:var(--blue)}
+#topRight{margin-left:auto;display:flex;gap:10px}
+.btn{border:none;background:var(--input);color:var(--ink);border-radius:10px;
+padding:8px 16px;font-size:13px;cursor:pointer;transition:.15s}
+.btn:hover{background:rgba(0,0,0,.08)}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.primary:hover{background:#0066d6;color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+input,textarea,select{font:13px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+background:var(--input);border:1px solid transparent;border-radius:10px;
+padding:8px 12px;color:var(--ink);outline:none;width:100%}
+input:focus,textarea:focus,select:focus{background:#fff;border-color:var(--blue)}
+input::placeholder,textarea::placeholder{color:var(--dim)}
+textarea{resize:vertical}
+#main{flex:1;display:flex;min-height:0}
+/* 侧栏 */
+#side{width:280px;background:var(--card);border-right:1px solid var(--border);
+display:flex;flex-direction:column;min-height:0}
+#sideSearch{padding:12px;border-bottom:1px solid var(--border)}
+#list{flex:1;overflow-y:auto}
+.sess{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:.12s}
+.sess:hover{background:rgba(0,0,0,.03)}
+.sess.on{background:rgba(10,132,255,.08);border-left:3px solid var(--blue)}
+.sess .n{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.sess .s{font-size:12px;color:var(--dim);margin-top:2px;overflow:hidden;
+text-overflow:ellipsis;white-space:nowrap}
+/* 聊天区 */
+#chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+#chatHead{padding:14px 20px;border-bottom:1px solid var(--border);background:var(--card)}
+#chatHead .t{font-size:15px;font-weight:700;color:var(--ink)}
+#chatHead .u{font-size:12px;color:var(--dim)}
+#msgs{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:3px}
+.tdiv{align-self:center;font-size:11px;color:var(--dim);background:rgba(0,0,0,.06);
+border-radius:10px;padding:4px 12px;margin:12px 0}
+.row{display:flex;gap:10px;margin:5px 0;max-width:75%}
+.row.in{align-self:flex-start}
+.row.out{align-self:flex-end;flex-direction:row-reverse}
+.avt{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;
+justify-content:center;font-size:13px;font-weight:600;color:#fff;background:#8e8e93}
+.row.out .avt{background:var(--blue)}
+.bub{padding:10px 14px;border-radius:var(--radius);font-size:14px;white-space:pre-wrap;
+word-break:break-word;box-shadow:var(--shadow)}
+.row.in .bub{background:var(--other);border:1px solid var(--border);border-top-left-radius:6px}
+.row.out .bub{background:var(--me);color:var(--me-ink);border-top-right-radius:6px}
+.bub .who{font-size:11px;color:var(--dim);margin-bottom:3px}
+.row.out .bub .who{color:rgba(255,255,255,.7)}
+.bub .tm{font-size:10px;opacity:.6;margin-top:4px;text-align:right}
+/* 建议区 */
+#suggestDock{margin:0 24px 14px;background:var(--card);border:1px solid var(--border);
+border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+#suggestDock .hd{display:flex;align-items:center;gap:8px;padding:10px 16px;
+border-bottom:1px solid var(--border);font-size:12.5px;color:var(--dim)}
+#suggestDock .hd .x{margin-left:auto;cursor:pointer;color:var(--dim)}
+#suggests{padding:12px;display:flex;flex-direction:column;gap:10px}
+.sug{border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:12px;
+padding:10px 14px;font-size:13.5px;cursor:pointer;transition:.15s;background:var(--card)}
+.sug:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
+.sug .tip{font-size:10.5px;color:var(--dim);margin-top:4px}
+.sug .reason{font-size:11.5px;color:var(--dim);margin-top:5px;line-height:1.5}
+#composer{display:flex;gap:10px;padding:0 24px 18px}
+#composer .btn{white-space:nowrap}
+#empty{margin:auto;color:var(--dim);text-align:center}
+#empty .big{font-size:15px;margin-bottom:8px}
+/* toast */
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);
+background:rgba(0,0,0,.85);color:#fff;font-size:13px;padding:10px 20px;border-radius:20px;
+opacity:0;transition:.25s;pointer-events:none;z-index:50}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 设置弹窗 */
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;
+justify-content:center;align-items:center;z-index:20;backdrop-filter:blur(4px)}
+#mask.show{display:flex}
+#modal{width:600px;max-height:88vh;background:var(--card);border-radius:20px;
+box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}
+#modal h2{font-size:16px;font-weight:700;padding:18px 24px;border-bottom:1px solid var(--border)}
+#mbody{padding:20px 24px;overflow-y:auto}
+.sec{margin-bottom:20px}
+.sec h3{font-size:12.5px;color:var(--dim);margin-bottom:8px;letter-spacing:.3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.radioRow{display:flex;gap:20px;font-size:13px;align-items:center}
+.radioRow label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#mfoot{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+.hint{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.7}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="logo">聊天<em>助手</em></div>
+  <span id="conn">连接中…</span>
+  <div id="topRight">
+    <button class="btn primary" id="genBtn" disabled>✨ 生成回复建议</button>
+    <button class="btn" id="gearBtn">⚙ 设置</button>
+  </div>
+</div>
+<div id="main">
+  <div id="side">
+    <div id="sideSearch"><input id="sessKw" placeholder="搜索会话 / 联系人…"></div>
+    <div id="list"></div>
+  </div>
+  <div id="chat">
+    <div id="chatHead"><div class="t" id="cTitle">选择一个会话</div><div class="u" id="cSub"></div></div>
+    <div id="msgs"><div id="empty"><div class="big">← 选择左侧会话查看历史</div>点「✨ 生成回复建议」获取 AI 候选回复</div></div>
+    <div id="suggestDock" hidden>
+      <div class="hd"><span>✨ 候选回复（点击复制）</span><span class="x" id="sugClose">✕</span></div>
+      <div id="suggests"></div>
+    </div>
+    <div id="composer">
+      <input id="dummyInput" placeholder="回复建议会出现在上方，点击即可复制（此处仅展示，不从网页发消息）" disabled>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="mask">
+  <div id="modal">
+    <h2>设置</h2>
+    <div id="mbody">
+      <div class="sec">
+        <h3>模型渠道（OpenAI 兼容格式）</h3>
+        <div class="grid2">
+          <select id="setProvider">
+            <option value="deepseek">DeepSeek</option>
+            <option value="kimi">Kimi（Moonshot）</option>
+            <option value="custom">自定义</option>
+          </select>
+          <input id="setModel" placeholder="模型名，如 deepseek-chat">
+        </div>
+        <div style="margin-top:8px"><input id="setBaseUrl" placeholder="base_url，如 https://api.deepseek.com/v1"></div>
+        <div style="margin-top:8px"><input id="setKey" placeholder="API Key（保存后脱敏显示）"></div>
+        <div class="hint">Key 只保存在本机 ~/.config/wx-assistant/config.json（600 权限），经本地 bridge 调用，不进浏览器。</div>
+      </div>
+      <div class="sec">
+        <h3>触发方式</h3>
+        <div class="radioRow">
+          <label><input type="radio" name="trigger" value="manual" style="width:auto"> 手动点击生成</label>
+          <label><input type="radio" name="trigger" value="auto" style="width:auto"> 新消息自动生成</label>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <div><h3>携带历史条数</h3><input id="setTurns" type="number" min="6" max="60" value="20"></div>
+          <div></div>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>系统提示词</h3>
+        <textarea id="setSys" rows="3" placeholder="你是一名微信聊天助手…"></textarea>
+      </div>
+      <div class="sec">
+        <h3>知识库（全局背景，会注入每次请求）</h3>
+        <textarea id="setKb" rows="5" placeholder="比如：我是做 XX 的；我的说话风格；常见业务问答…"></textarea>
+      </div>
+    </div>
+    <div id="mfoot">
+      <button class="btn" id="cfgClose">取消</button>
+      <button class="btn primary" id="cfgSave">保存</button>
+    </div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const WX = "http://127.0.0.1:9200";   // wx-cli server（已开 CORS）
+let current = null, currentName = "", seen = new Set(), cfg = {};
+
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  const d = await r.json().catch(()=>({error:"bad response"}));
+  if(!r.ok) throw new Error(d.error || r.status);
+  return d;
+}
+
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+
+function fmtTime(ts){
+  const d = new Date(ts*1000);
+  return d.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit"});
+}
+const TYPE = {1:"",3:"[图片] ",34:"[语音] ",43:"[视频] ",47:"[表情] ",49:"[链接] ",10000:"[系统] "};
+const lastDay = [];
+function dayDiv(ts){
+  const d = new Date(ts*1000);
+  const key = d.toDateString();
+  if(lastDay[lastDay.length-1] === key) return null;
+  lastDay.push(key);
+  const t = document.createElement("div");
+  t.className = "tdiv";
+  t.textContent = d.toLocaleDateString("zh-CN",{month:"long",day:"numeric",weekday:"short"});
+  return t;
+}
+
+/* ---- 会话列表 ---- */
+async function loadSessions(kw){
+  let items;
+  if(kw){
+    const d = await api(WX + "/api/v1/contacts?search=" + encodeURIComponent(kw));
+    items = d.items.map(c => ({id:c.user_name, n:c.nick_name||c.user_name, s:c.user_name}));
+  } else {
+    const d = await api(WX + "/api/v1/sessions?limit=100");
+    items = d.items.map(s => ({id:s.username, n:s.display_name,
+      s:(s.last_sender_display_name?s.last_sender_display_name+": ":"")+(s.summary||"")}));
+  }
+  const el = $("#list"); el.innerHTML = "";
+  items.forEach(it => {
+    const d = document.createElement("div");
+    d.className = "sess" + (current===it.id ? " on":"");
+    d.innerHTML = `<div class="n"></div><div class="s"></div>`;
+    d.querySelector(".n").textContent = it.n;
+    d.querySelector(".s").textContent = it.s || "";
+    d.onclick = () => openChat(it.id, it.n);
+    el.appendChild(d);
+  });
+  if(!items.length) el.innerHTML = '<div class="sess"><div class="s">无结果</div></div>';
+}
+
+/* ---- 聊天 ---- */
+async function openChat(id, name){
+  current = id; currentName = name; seen.clear(); lastDay.length = 0;
+  $("#cTitle").textContent = name; $("#cSub").textContent = id;
+  $("#genBtn").disabled = false;
+  hideSug();
+  $("#msgs").innerHTML = "";
+  await loadMore();
+  loadSessions($("#sessKw").value.trim());
+}
+
+async function loadMore(){
+  const d = await api(WX + "/api/v1/messages?contact=" + encodeURIComponent(current) + "&limit=50&order=desc");
+  const box = $("#msgs");
+  if(!d.items.length && !seen.size){ box.innerHTML = '<div id="empty">这个会话还没有消息</div>'; return; }
+  const frag = document.createDocumentFragment();
+  d.items.slice().reverse().forEach(m => {
+    const k = m.sort_seq ?? m.server_id;
+    if(k != null){ if(seen.has(k)) return; seen.add(k); }
+    const dv = dayDiv(m.create_time); if(dv) frag.appendChild(dv);
+    frag.appendChild(bubble(m));
+  });
+  const empty = box.querySelector("#empty"); if(empty) empty.remove();
+  box.appendChild(frag);
+  box.scrollTop = box.scrollHeight;
+}
+
+function bubble(m){
+  const out = m.direction === "outgoing";
+  const row = document.createElement("div");
+  row.className = "row " + (out ? "out" : "in");
+  const who = out ? "我" : (m.sender_display_name || m.sender || "").split("（")[0];
+  const avt = document.createElement("div");
+  avt.className = "avt"; avt.textContent = who.slice(0,1);
+  const bub = document.createElement("div");
+  bub.className = "bub";
+  const w = document.createElement("div"); w.className = "who"; w.textContent = who;
+  const b = document.createElement("div"); b.textContent = (TYPE[m.msg_type] ?? `[类型${m.msg_type}] `) + (m.snippet || "");
+  const t = document.createElement("div"); t.className = "tm"; t.textContent = fmtTime(m.create_time);
+  bub.append(w, b, t);
+  if(m.msg_type === 10000) row.style.opacity = .5;
+  row.append(avt, bub);
+  return row;
+}
+
+/* ---- 建议 ---- */
+function showSug(items, note){
+  const dock = $("#suggestDock"), box = $("#suggests");
+  box.innerHTML = "";
+  items.forEach(it => {
+    const reply = typeof it === "string" ? it : (it.reply || "");
+    const reason = typeof it === "string" ? "" : (it.reason || "");
+    if(!reply) return;
+    const c = document.createElement("div");
+    c.className = "sug";
+    const p = document.createElement("div"); p.textContent = reply;
+    c.append(p);
+    if(reason){
+      const r = document.createElement("div");
+      r.className = "reason"; r.textContent = "💡 " + reason;
+      c.appendChild(r);
+    }
+    const tip = document.createElement("div"); tip.className = "tip"; tip.textContent = "点击复制";
+    c.append(tip);
+    c.onclick = async () => {
+      try{ await navigator.clipboard.writeText(reply); toast("已复制 ✓"); }
+      catch{ toast("复制失败，请手动选择"); }
+    };
+    box.appendChild(c);
+  });
+  if(note){ const n = document.createElement("div"); n.className = "hint"; n.textContent = note; box.appendChild(n); }
+  dock.hidden = false;
+  dock.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+function hideSug(){ $("#suggestDock").hidden = true; }
+
+async function genSuggest(){
+  if(!current) return toast("先选择一个会话");
+  $("#genBtn").disabled = true; $("#genBtn").textContent = "生成中…";
+  try{
+    const d = await api("/api/suggest?contact=" + encodeURIComponent(current));
+    if(d.items?.length) showSug(d.items);
+    else toast("模型没有返回可用建议");
+  }catch(e){ toast("生成失败：" + e.message); }
+  $("#genBtn").disabled = false; $("#genBtn").textContent = "✨ 生成回复建议";
+}
+
+/* ---- 设置 ---- */
+async function loadCfg(){
+  cfg = await api("/api/config");
+  $("#setProvider").value = cfg.provider || "custom";
+  $("#setBaseUrl").value = cfg.base_url || "";
+  $("#setModel").value = cfg.model || "";
+  $("#setKey").value = ""; $("#setKey").placeholder = cfg.api_key ? "已保存（留空则不修改）" : "API Key";
+  $("#setSys").value = cfg.system_prompt || "";
+  $("#setKb").value = cfg.knowledge || "";
+  $("#setTurns").value = cfg.history_turns || 20;
+  document.querySelectorAll('input[name=trigger]').forEach(r => r.checked = r.value === (cfg.trigger_mode || "manual"));
+}
+$("#gearBtn").onclick = () => { loadCfg(); $("#mask").classList.add("show"); };
+$("#cfgClose").onclick = () => $("#mask").classList.remove("show");
+$("#mask").onclick = e => { if(e.target.id === "mask") $("#mask").classList.remove("show"); };
+$("#cfgSave").onclick = async () => {
+  const body = {
+    provider: $("#setProvider").value,
+    base_url: $("#setBaseUrl").value.trim(),
+    model: $("#setModel").value.trim(),
+    system_prompt: $("#setSys").value,
+    knowledge: $("#setKb").value,
+    history_turns: +$("#setTurns").value || 20,
+    trigger_mode: document.querySelector('input[name=trigger]:checked').value,
+  };
+  if($("#setKey").value.trim()) body.api_key = $("#setKey").value.trim();
+  try{ await api("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    $("#mask").classList.remove("show"); toast("已保存");
+  }catch(e){ toast("保存失败：" + e.message); }
+};
+$("#setProvider").onchange = () => {
+  const p = cfg.providers?.[$("#setProvider").value];
+  if(p){ if(p.base_url) $("#setBaseUrl").value = p.base_url; if(p.model) $("#setModel").value = p.model; }
+};
+
+/* ---- 事件 ---- */
+$("#genBtn").onclick = genSuggest;
+$("#sugClose").onclick = hideSug;
+$("#sessKw").onkeydown = e => { if(e.key === "Enter") loadSessions($("#sessKw").value.trim()); };
+$("#sessKw").oninput = () => { clearTimeout($("#sessKw")._h); $("#sessKw")._h = setTimeout(()=>loadSessions($("#sessKw").value.trim()), 300); };
+$("#msgs").addEventListener("scroll", e => {
+  if(e.target.scrollTop < 30) loadMore();
+});
+
+/* ---- 实时推送（bridge 转发的 wx-cli 事件 + 自动建议） ---- */
+function connect(){
+  const es = new EventSource("/api/events");
+  es.addEventListener("message", e => {
+    try{
+      const ev = JSON.parse(e.data);
+      if(ev.talker === current && Array.isArray(ev.messages)){
+        const box = $("#msgs");
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+        ev.messages.forEach(m => {
+          const k = m.sort_seq ?? m.server_id;
+          if(k != null){ if(seen.has(k)) return; seen.add(k); }
+          const dv = dayDiv(m.create_time); if(dv) box.appendChild(dv);
+          box.appendChild(bubble(m));
+        });
+        if(nearBottom) box.scrollTop = box.scrollHeight;
+      }
+    }catch(_){}
+  });
+  es.addEventListener("session", () => { if(!$("#sessKw").value.trim()) loadSessions(); });
+  es.addEventListener("suggestion", e => {
+    try{
+      const d = JSON.parse(e.data);
+      if(d.talker === current || d.contact === current)
+        showSug(d.items, "（自动模式生成）");
+    }catch(_){}
+  });
+  es.addEventListener("suggestion_error", e => {
+    try{
+      const d = JSON.parse(e.data);
+      if(d.talker === current) toast("自动建议失败：" + d.error);
+    }catch(_){}
+  });
+  es.onerror = () => { $("#conn").textContent = "连接中断，重连中…"; $("#conn").className = ""; };
+  es.onopen = () => { $("#conn").textContent = "实时已连接"; $("#conn").className = "ok"; };
+}
+
+(async () => {
+  try{
+    await api("/api/config");
+    $("#conn").textContent = "已连接"; $("#conn").className = "ok";
+  }catch(e){ $("#conn").textContent = "bridge 未启动"; return; }
+  loadSessions();
+  connect();
+})();
+</script>
+</body>
+</html>

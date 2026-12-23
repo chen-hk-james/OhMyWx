@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>消息中心</title>
+<style>
+/* 类微信 Mac 客户端：浅色原生风。侧边栏透明透出窗口毛玻璃，聊天区实色。 */
+:root{
+  --bg:#F5F5F7;--card:#FFFFFF;--ink:#222222;--dim:#888888;--border:rgba(0,0,0,.08);
+  --blue:#0A84FF;--input:#F0F0F0;--sel:rgba(0,0,0,.06);--hover:rgba(0,0,0,.04);
+  --me:#0A84FF;--other:#FFFFFF;
+  --shadow:0 2px 8px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+color:var(--ink);height:100vh;display:flex;overflow:hidden;background:transparent}
+input,button{font:inherit}
+
+/* ---------- 侧边栏 ---------- */
+#side{width:264px;min-height:0;display:flex;flex-direction:column;
+border-right:1px solid var(--border);background:transparent}
+#searchWrap{padding:12px 14px 8px}
+#kw{width:100%;background:var(--input);border:1px solid transparent;border-radius:10px;
+padding:7px 12px;font-size:13px;outline:none;color:var(--ink)}
+#kw:focus{border-color:var(--blue);background:#fff}
+#kw::placeholder{color:var(--dim)}
+#sideTabs{display:flex;gap:3px;padding:8px 14px 10px}
+#sideTabs div{flex:1;text-align:center;padding:5px 0;font-size:12px;color:var(--dim);
+cursor:pointer;border-radius:8px}
+#sideTabs div.on{color:var(--ink);background:var(--input);font-weight:500}
+#list{flex:1;overflow-y:auto;padding:0 10px 10px}
+.item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;cursor:pointer}
+.item:hover{background:var(--hover)}
+.item.on{background:var(--sel)}
+.avt{width:38px;height:38px;border-radius:12px;flex:none;display:flex;align-items:center;
+justify-content:center;color:#fff;font-size:15px;font-weight:600}
+.item .meta{flex:1;min-width:0}
+.item .name{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.item .sub{font-size:12px;color:var(--dim);margin-top:2px;overflow:hidden;
+text-overflow:ellipsis;white-space:nowrap}
+.item .time{font-size:11px;color:var(--dim);flex:none;align-self:flex-start;margin-top:3px}
+#sideFoot{padding:8px 16px;border-top:1px solid var(--border);display:flex;
+align-items:center;gap:10px;font-size:11px;color:var(--dim)}
+#sideFoot #status{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gearBtn{background:transparent;border:none;color:var(--dim);width:26px;height:26px;
+padding:0;font-size:14px;border-radius:8px;cursor:pointer}
+#gearBtn:hover{background:var(--hover);color:var(--ink)}
+#backBtn{background:var(--input);border:none;color:var(--ink);
+font-size:11px;padding:4px 12px;border-radius:12px;cursor:pointer;white-space:nowrap}
+#backBtn:hover{background:rgba(0,0,0,.08)}
+
+/* ---------- 聊天区 ---------- */
+#chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+#chatHead{padding:14px 18px 10px;text-align:center;font-size:13px;font-weight:600;
+border-bottom:1px solid var(--border);position:relative;color:var(--ink)}
+#chatHead .sub{font-weight:400;font-size:11px;color:var(--dim);margin-left:6px}
+#chatHead .sub:empty{display:none}
+#msgs{flex:1;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.msgRow{display:flex;gap:10px;max-width:72%;align-items:flex-start}
+.msgRow.out{align-self:flex-end;flex-direction:row-reverse}
+.mavt{width:30px;height:30px;border-radius:10px;flex:none;display:flex;align-items:center;
+justify-content:center;color:#fff;font-size:12px;font-weight:600}
+.mcol{min-width:0}
+.msg{max-width:100%;padding:10px 14px;border-radius:16px;line-height:1.45;font-size:13.5px;
+word-break:break-word;white-space:pre-wrap;width:fit-content}
+.msgRow:not(.out) .msg{background:var(--other);border:1px solid var(--border);
+border-bottom-left-radius:6px;box-shadow:var(--shadow)}
+.msgRow.out .msg{background:var(--me);color:#fff;border-bottom-right-radius:6px}
+.who{font-size:11px;color:var(--dim);margin-bottom:4px}
+.msgRow.out .who{text-align:right;color:rgba(255,255,255,.7)}
+.t{font-size:10px;color:var(--dim);margin-top:5px}
+.msgRow.out .t{text-align:right;color:rgba(255,255,255,.6)}
+#loadMore{padding:10px;text-align:center}
+#loadMore button{background:transparent;border:none;color:var(--blue);font-size:12px;cursor:pointer}
+#empty{margin:auto;color:var(--dim);font-size:13px}
+
+/* ---------- 设置弹窗 ---------- */
+#modalMask{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;
+align-items:center;justify-content:center;z-index:10;backdrop-filter:blur(4px)}
+#modalMask.show{display:flex}
+#modal{background:var(--card);border:1px solid var(--border);border-radius:20px;
+width:560px;max-height:85vh;display:flex;flex-direction:column;
+box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#modal h2{font-size:14px;font-weight:700;padding:16px 20px;border-bottom:1px solid var(--border);text-align:center;color:var(--ink)}
+#modalBody{padding:16px 20px;overflow-y:auto}
+.sec{margin-bottom:20px;background:var(--card);border-radius:var(--radius);padding:14px 16px;
+border:1px solid var(--border);box-shadow:var(--shadow)}
+.sec h3{font-size:12px;color:var(--dim);margin-bottom:12px;font-weight:500}
+.sec input{width:100%;margin-bottom:10px}
+.row{display:flex;gap:10px;align-items:center}
+.row input{flex:1;margin-bottom:0}
+.row input:last-child{margin-bottom:0}
+.hint{font-size:11px;color:var(--dim);line-height:1.7;margin-top:8px}
+.keyList{max-height:180px;overflow-y:auto;border:1px solid var(--border);
+border-radius:10px;margin-top:10px;background:var(--input)}
+.keyRow{display:flex;justify-content:space-between;padding:8px 12px;font-size:11px;
+border-bottom:1px solid var(--border);font-family:ui-monospace,SFMono-Regular,monospace}
+.keyRow:last-child{border-bottom:none}
+.keyRow .del{color:#ff3b30;cursor:pointer;margin-left:12px}
+#modalFoot{padding:14px 20px;border-top:1px solid var(--border);display:flex;
+justify-content:center;gap:10px}
+input{background:var(--input);border:1px solid transparent;color:var(--ink);border-radius:10px;
+padding:7px 12px;font-size:13px;outline:none}
+input:focus{border-color:var(--blue);background:#fff}
+input::placeholder{color:var(--dim)}
+button{background:var(--blue);border:none;color:#fff;border-radius:10px;padding:7px 16px;
+font-size:13px;cursor:pointer}
+button.ghost{background:var(--input);color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);
+border-radius:3px}
+</style>
+</head>
+<body>
+<div id="side">
+  <div id="searchWrap"><input id="kw" placeholder="🔍 搜索聊天记录…"></div>
+  <div id="sideTabs"><div id="tabSessions" class="on">会话</div><div id="tabContacts">联系人</div></div>
+  <div id="list"></div>
+  <div id="sideFoot">
+    <button id="backBtn" title="返回设置" hidden>‹ 设置</button>
+    <span id="status">连接中…</span>
+    <button id="gearBtn" title="设置">⚙︎</button>
+  </div>
+</div>
+<div id="chat">
+  <div id="chatHead"><span id="chatTitle">选择左侧会话开始查看</span><span class="sub" id="chatSub"></span></div>
+  <div id="msgs"><div id="empty">← 从左侧选择一个会话</div></div>
+  <div id="loadMore" hidden><button>加载更早的消息</button></div>
+</div>
+<div id="modalMask">
+  <div id="modal">
+    <h2>设置</h2>
+    <div id="modalBody">
+      <div class="sec">
+        <h3>连接</h3>
+        <div class="row" style="margin-bottom:8px">
+          <input id="setHost" placeholder="地址" style="flex:2">
+          <span style="color:var(--dim)">:</span>
+          <input id="setPort" placeholder="端口" style="flex:1">
+        </div>
+        <input id="setToken" placeholder="Bearer Token（server 配了 --auth-token 才需要）">
+        <div class="row" style="margin:8px 0">
+          <input id="setPageSize" type="number" min="10" max="200" style="flex:1">
+          <span style="color:var(--dim);font-size:12px;white-space:nowrap">每页消息条数</span>
+          <input id="setRefresh" type="number" min="0" max="600" style="flex:1">
+          <span style="color:var(--dim);font-size:12px;white-space:nowrap">列表自动刷新(秒,0=关)</span>
+        </div>
+        <button id="saveConn">保存并重新连接</button>
+        <div class="hint">换 server 端口只改上面「端口」即可。server 启动参数（端口/轮询间隔/token）是启动命令行决定的，改完保存后若连不上，确认 server 已用对应参数重启。</div>
+      </div>
+      <div class="sec">
+        <h3>数据库密钥 (keys.toml)</h3>
+        <div class="row">
+          <button class="ghost" id="loadKeysBtn">加载 keys.toml…</button>
+          <button class="ghost" id="exportKeysBtn" disabled>导出 keys.toml</button>
+        </div>
+        <input type="file" id="keysFile" accept=".toml" hidden>
+        <div class="row" style="margin-top:8px">
+          <input id="newSalt" placeholder="salt (32位hex)" style="flex:1">
+          <input id="newKey" placeholder="enc_key (64位hex)" style="flex:2">
+          <button id="addKeyBtn" disabled>添加</button>
+        </div>
+        <div class="keyList" id="keyList" hidden></div>
+        <div class="hint">路径: ~/Library/Application Support/wx-cli/config/keys.toml<br>
+        导出后覆盖回原路径即可生效（权限保持 600）。日常巡检用 check_keys.py，全量重抓用 recapture_keys.sh。</div>
+      </div>
+    </div>
+    <div id="modalFoot"><button class="ghost" id="closeModal">关闭</button></div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+
+/* ================= 设置（全部存 localStorage，刷新不丢） ================= */
+const DEF = { host:"127.0.0.1", port:"9200", token:"", pageSize:50, refreshSec:30 };
+let cfg = {...DEF, ...JSON.parse(localStorage.wxCfg || "{}")};
+const API = () => `http://${cfg.host}:${cfg.port}`;
+
+async function api(path){
+  const r = await fetch(API() + "/api/v1" + path,
+    cfg.token ? {headers:{Authorization:"Bearer "+cfg.token}} : {});
+  if(!r.ok) throw new Error((await r.json().catch(()=>({error:r.status}))).error || r.status);
+  return r.json();
+}
+
+/* ---- 设置面板：打开/保存 ---- */
+function openSettings(){
+  $("#setHost").value = cfg.host; $("#setPort").value = cfg.port;
+  $("#setToken").value = cfg.token;
+  $("#setPageSize").value = cfg.pageSize; $("#setRefresh").value = cfg.refreshSec;
+  $("#modalMask").classList.add("show");
+}
+$("#gearBtn").onclick = openSettings;
+
+/* ---- 应用内（OhMyWx 设置窗口）显示返回按钮 ---- */
+if (window.webkit?.messageHandlers?.ohmywx) {
+  const bb = $("#backBtn");
+  bb.hidden = false;
+  bb.onclick = () => window.webkit.messageHandlers.ohmywx.postMessage({cmd:"nav", page:"settings"});
+}
+$("#closeModal").onclick = () => $("#modalMask").classList.remove("show");
+$("#modalMask").onclick = e => { if(e.target.id === "modalMask") $("#modalMask").classList.remove("show"); };
+$("#saveConn").onclick = () => {
+  cfg.host = $("#setHost").value.trim() || DEF.host;
+  cfg.port = $("#setPort").value.trim() || DEF.port;
+  cfg.token = $("#setToken").value.trim();
+  cfg.pageSize = Math.min(200, Math.max(10, +$("#setPageSize").value || DEF.pageSize));
+  cfg.refreshSec = Math.min(600, Math.max(0, +$("#setRefresh").value || 0));
+  localStorage.wxCfg = JSON.stringify(cfg);
+  $("#modalMask").classList.remove("show");
+  current = null; $("#chatTitle").textContent = "选择左侧会话开始查看";
+  $("#chatSub").textContent = ""; $("#msgs").innerHTML = '<div id="empty">← 从左侧选择一个会话</div>';
+  start();
+};
+
+/* ---- 密钥管理：加载 / 增删 / 导出 keys.toml ---- */
+let keysData = null; // {accounts: {name: {meta:{...}, entries:[{enc_key,salt}]}}, order:[name...]}
+
+function parseKeysToml(text){
+  const data = { accounts:{}, order:[] };
+  let cur = null;
+  for(const raw of text.split("\n")){
+    const line = raw.trim();
+    const mSec = line.match(/^\[accounts\.(.+)\]$/);
+    const mArr = line.match(/^\[\[accounts\.(.+)\.enc_keys\]\]$/);
+    if(mSec && !mArr){
+      const name = mSec[1];
+      if(!data.accounts[name]){ data.accounts[name] = {meta:{}, entries:[]}; data.order.push(name); }
+      cur = data.accounts[name];
+    } else if(mArr){
+      const name = mArr[1];
+      if(!data.accounts[name]){ data.accounts[name] = {meta:{}, entries:[]}; data.order.push(name); }
+      cur = data.accounts[name];
+      cur.entries.push({enc_key:"", salt:""});
+    } else if(cur){
+      const kv = line.match(/^(\w+)\s*=\s*"(.*)"$/);
+      if(kv){
+        if(cur.entries.length && (kv[1]==="enc_key" || kv[1]==="salt"))
+          cur.entries[cur.entries.length-1][kv[1]] = kv[2];
+        else cur.meta[kv[1]] = kv[2];
+      }
+    }
+  }
+  return data;
+}
+
+function buildKeysToml(data){
+  const out = [];
+  for(const name of data.order){
+    const a = data.accounts[name];
+    out.push(`[accounts.${name}]`);
+    for(const [k,v] of Object.entries(a.meta)) out.push(`${k} = "${v}"`);
+    out.push("");
+    for(const e of a.entries){
+      out.push(`[[accounts.${name}.enc_keys]]`, `enc_key = "${e.enc_key}"`, `salt = "${e.salt}"`, "");
+    }
+  }
+  return out.join("\n");
+}
+
+function mask(s){ return s ? s.slice(0,8)+"…"+s.slice(-6) : "(空)"; }
+
+function renderKeys(){
+  const box = $("#keyList"); box.innerHTML = "";
+  const names = keysData ? keysData.order : [];
+  if(!names.length){ box.hidden = true; $("#exportKeysBtn").disabled = $("#addKeyBtn").disabled = true; return; }
+  box.hidden = false; $("#exportKeysBtn").disabled = $("#addKeyBtn").disabled = false;
+  for(const name of names){
+    const a = keysData.accounts[name];
+    const head = document.createElement("div");
+    head.className = "keyRow";
+    head.innerHTML = `<b></b><span>${a.entries.length} 个密钥</span>`;
+    head.querySelector("b").textContent = name;
+    box.appendChild(head);
+    a.entries.forEach((e,i) => {
+      const r = document.createElement("div");
+      r.className = "keyRow";
+      r.innerHTML = `<span>salt ${mask(e.salt)}</span><span>key ${mask(e.enc_key)} <span class="del">删除</span></span>`;
+      r.querySelector(".del").onclick = () => { a.entries.splice(i,1); renderKeys(); };
+      box.appendChild(r);
+    });
+  }
+}
+
+$("#loadKeysBtn").onclick = () => $("#keysFile").click();
+$("#keysFile").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  keysData = parseKeysToml(await f.text());
+  renderKeys();
+  e.target.value = "";
+};
+$("#addKeyBtn").onclick = () => {
+  const salt = $("#newSalt").value.trim().toLowerCase();
+  const key = $("#newKey").value.trim().toLowerCase();
+  if(!/^[0-9a-f]{32}$/.test(salt)) return alert("salt 必须是 32 位 hex");
+  if(!/^[0-9a-f]{64}$/.test(key)) return alert("enc_key 必须是 64 位 hex");
+  keysData.accounts[keysData.order[0]].entries.push({enc_key:key, salt:salt});
+  $("#newSalt").value = $("#newKey").value = "";
+  renderKeys();
+};
+$("#exportKeysBtn").onclick = () => {
+  const blob = new Blob([buildKeysToml(keysData)], {type:"text/plain"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "keys.toml"; a.click();
+  URL.revokeObjectURL(a.href);
+  alert("已下载 keys.toml。覆盖到:\n~/Library/Application Support/wx-cli/config/keys.toml\n然后重启 server 生效");
+};
+let sideTab = "sessions", current = null, msgs = [], msgOffset = 0;
+const seenSeq = new Set();
+
+function fmtTime(ts){
+  const d = new Date(ts*1000), now = new Date();
+  const hm = d.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit"});
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? hm : (d.getMonth()+1)+"-"+d.getDate()+" "+hm;
+}
+const TYPE_LABEL = {1:"",3:"[图片] ",34:"[语音] ",43:"[视频] ",47:"[表情] ",49:"[链接/小程序] ",10000:"[系统] "};
+
+/* 头像配色：名字哈希取色（与悬浮窗一致） */
+function avatarColor(name){
+  let h = 5381;
+  for(const c of name) h = ((h << 5) + h + c.codePointAt(0)) >>> 0;
+  return `hsl(${h % 360} 45% 55%)`;
+}
+function avtNode(name, cls){
+  const d = document.createElement("div");
+  d.className = cls;
+  d.style.background = avatarColor(name || "?");
+  d.textContent = (name || "?").trim().charAt(0).toUpperCase() || "?";
+  return d;
+}
+
+async function ping(){
+  try{ const h = await api("/health");
+    $("#status").textContent = "已连接 · " + (h.current_account?.name || h.current_account?.wxid || "");
+    $("#status").className = "ok"; return true;
+  }catch(e){ $("#status").textContent = "server 未启动: " + API(); $("#status").className = "";
+    $("#list").innerHTML = '<div class="item"><div class="meta"><div class="sub">先运行:<br>wx-cli server run --port ' + cfg.port + '<br>或在 ⚙ 设置里改端口</div></div></div>'; return false; }
+}
+
+/* ---- 实时新消息：SSE 订阅（server 原生推送，比轮询快且省资源） ----
+   浏览器 EventSource 不能带 Authorization header，配了 token 时退化为轮询 ---- */
+let es = null, pollTimer = null;
+
+function handleLiveEvent(ev){
+  if(ev.type === "session"){
+    if(sideTab === "sessions") loadSessions();
+    return;
+  }
+  if(ev.type === "message" && ev.talker === current && Array.isArray(ev.messages)){
+    const box = $("#msgs");
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    let added = false;
+    ev.messages.forEach(m => {
+      const k = m.sort_seq ?? m.server_id;
+      if(k != null && seenSeq.has(k)) return;
+      if(k != null) seenSeq.add(k);
+      box.appendChild(msgNode(m));
+      added = true;
+    });
+    if(added && nearBottom) box.scrollTop = box.scrollHeight;
+  }
+}
+
+function connectLive(){
+  if(es){ es.close(); es = null; }
+  if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+
+  if(!cfg.token){
+    es = new EventSource(API() + "/api/v1/events");
+    es.onopen = () => { if($("#status").className === "ok") $("#status").textContent += " · 实时"; };
+    es.addEventListener("message", e => { try{ handleLiveEvent(JSON.parse(e.data)); }catch(_){}} );
+    es.addEventListener("session", e => { try{ handleLiveEvent(JSON.parse(e.data)); }catch(_){}} );
+    es.onerror = () => { /* EventSource 自动重连 */ };
+  } else {
+    // token 模式：轮询当前会话的新消息
+    let lastSeq = null;
+    pollTimer = setInterval(async () => {
+      if(!current) return;
+      try{
+        const d = await api(`/messages?contact=${encodeURIComponent(current)}&limit=${cfg.pageSize}&order=desc`);
+        const fresh = lastSeq == null ? [] : d.items.filter(m => (m.sort_seq ?? 0) > lastSeq).reverse();
+        if(lastSeq != null && fresh.length)
+          handleLiveEvent({type:"message", talker:current, messages:fresh});
+        if(d.items.length) lastSeq = Math.max(lastSeq ?? 0, d.items[0].sort_seq ?? 0);
+      }catch(_){}
+    }, 5000);
+  }
+}
+
+
+/* ---- 左侧列表 ---- */
+async function loadSessions(){
+  const d = await api("/sessions?limit=100");
+  renderList(d.items.map(s => ({
+    id: s.username, name: s.display_name,
+    sub: (s.last_sender_display_name ? s.last_sender_display_name+": " : "") + (s.summary||""),
+    time: s.sort_timestamp })), s => openChat(s.id, s.name));
+}
+
+async function loadContacts(kw){
+  const d = await api("/contacts?limit=100" + (kw ? "&search="+encodeURIComponent(kw) : ""));
+  renderList(d.items.map(c => ({
+    id: c.user_name, name: c.nick_name || c.user_name,
+    sub: [c.remark && "备注:"+c.remark, c.user_name].filter(Boolean).join(" · ") })),
+    c => openChat(c.id, c.name));
+}
+
+function renderList(items, onClick){
+  const el = $("#list"); el.innerHTML = "";
+  items.forEach(it => {
+    const d = document.createElement("div");
+    d.className = "item" + (current === it.id ? " on" : "");
+    d.appendChild(avtNode(it.name, "avt"));
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.innerHTML = '<div class="name"></div><div class="sub"></div>';
+    meta.querySelector(".name").textContent = it.name;
+    meta.querySelector(".sub").textContent = (it.time ? fmtTime(it.time)+" " : "") + (it.sub||"");
+    d.appendChild(meta);
+    if(it.time){
+      const t = document.createElement("div");
+      t.className = "time"; t.textContent = fmtTime(it.time);
+      d.appendChild(t);
+    }
+    d.onclick = () => onClick(it);
+    el.appendChild(d);
+  });
+  if(!items.length) el.innerHTML = '<div class="item"><div class="meta"><div class="sub">无结果</div></div></div>';
+}
+
+/* ---- 聊天区 ---- */
+async function openChat(id, name){
+  current = id; $("#chatTitle").textContent = name; $("#chatSub").textContent = id;
+  msgs = []; msgOffset = 0; seenSeq.clear(); $("#msgs").innerHTML = "";
+  await loadMore();
+  if(sideTab === "sessions") loadSessions(); // 高亮当前
+}
+
+async function loadMore(){
+  const d = await api(`/messages?contact=${encodeURIComponent(current)}&limit=${cfg.pageSize}&offset=${msgOffset}&order=desc`);
+  const incoming = d.items.reverse();
+  incoming.forEach(m => { const k = m.sort_seq ?? m.server_id; if(k != null) seenSeq.add(k); });
+  msgs = [...incoming, ...msgs];
+  msgOffset += d.items.length;
+  renderMsgs(incoming.length ? incoming : null, msgOffset === d.items.length);
+  $("#loadMore").hidden = !d.paging.has_more;
+}
+
+function renderMsgs(newOnes, first){
+  const box = $("#msgs");
+  if(first) box.innerHTML = "";
+  if(!msgs.length){ box.innerHTML = '<div id="empty">这个会话没有消息</div>'; return; }
+  (newOnes || msgs).forEach(m => box.appendChild(msgNode(m)));
+  if(newOnes) box.scrollTop = newOnes === msgs ? box.scrollHeight : newOnes.length * 40;
+}
+
+function msgNode(m){
+  const who = m.direction === "outgoing" ? "我"
+    : (m.sender_display_name || m.sender || "").split("（")[0];
+  const row = document.createElement("div");
+  row.className = "msgRow" + (m.direction === "outgoing" ? " out" : "");
+  row.appendChild(avtNode(who, "mavt"));
+  const col = document.createElement("div");
+  col.className = "mcol";
+  const label = TYPE_LABEL[m.msg_type] ?? `[类型${m.msg_type}] `;
+  const text = label + (m.snippet || "");
+  col.innerHTML = '<div class="who"></div><div class="msg"></div><div class="t"></div>';
+  col.querySelector(".who").textContent = who;
+  col.querySelector(".msg").textContent = text;
+  col.querySelector(".t").textContent = fmtTime(m.create_time);
+  if(m.msg_type === 10000) col.style.opacity = .5;
+  row.appendChild(col);
+  return row;
+}
+
+/* ---- 全文搜索：结果直接渲染进聊天区 ---- */
+async function doSearch(){
+  const kw = $("#kw").value.trim();
+  if(!kw) return;
+  $("#chatTitle").textContent = '搜索: '+kw; $("#chatSub").textContent = ""; current = null;
+  const d = await api("/search?q=" + encodeURIComponent(kw) + "&limit=100");
+  const box = $("#msgs"); box.innerHTML = "";
+  if(!d.items?.length){ box.innerHTML = '<div id="empty">没有匹配的消息</div>'; return; }
+  d.items.forEach(m => {
+    const n = msgNode(m);
+    const head = document.createElement("div");
+    head.className = "who"; head.textContent = "📍 " + (m.talker_display_name || m.talker || "");
+    n.querySelector(".mcol").prepend(head);
+    n.style.cursor = "pointer";
+    n.title = "点击打开该会话";
+    n.onclick = () => openChat(m.talker, m.talker_display_name || m.talker);
+    box.appendChild(n);
+  });
+  $("#loadMore").hidden = true;
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---- 事件 ---- */
+$("#tabSessions").onclick = () => { sideTab="sessions";
+  $("#tabSessions").className="on"; $("#tabContacts").className=""; loadSessions(); };
+$("#tabContacts").onclick = () => { sideTab="contacts";
+  $("#tabContacts").className="on"; $("#tabSessions").className="";
+  const kw = prompt("联系人搜索关键词（留空列出全部）","");
+  if(kw !== null) loadContacts(kw.trim()); };
+$("#kw").onkeydown = e => { if(e.key === "Enter") doSearch(); };
+$("#loadMore").onclick = loadMore;
+
+async function start(){
+  if(await ping()){
+    loadSessions();
+    connectLive();
+  }
+  setInterval(async () => {
+    if(cfg.refreshSec > 0 && await ping() && sideTab==="sessions" && !current) loadSessions();
+  }, Math.max(5, cfg.refreshSec) * 1000);
+}
+start();
+</script>
+</body>
+</html>
